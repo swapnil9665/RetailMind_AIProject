@@ -928,9 +928,103 @@ Initial Binary Mask
 OpenCV GrabCut Refinement
     ↓
 Final Product Mask
+```
+
+
+# Day 9 – LSTM Demand Forecasting
+
+## Objective
+
+Day 9 extends RetailMind AI into time-series demand forecasting.
+
+The objective is to use historical product sales data to train an LSTM model that can predict future product demand. These forecasts can later support inventory planning by helping estimate how much stock may be required.
+
+
+## Dataset
+
+**Dataset:** Store Item Demand Forecasting Challenge
+
+**Source:** Kaggle – Store Item Demand Forecasting Challenge
+
+The dataset contains historical daily sales information for multiple stores and products.
+
+Important columns used in this increment:
+
+| Column | Description |
+|---|---|
+| date | Date of the sales record |
+| store | Store identifier |
+| item | Product/item identifier |
+| sales | Number of items sold |
+
+The dataset is stored as:
+
+```text
+data/train.csv
+```
 
 
 
+# Day 10 – Seq2Seq & Attention Forecasting
+
+## Objective
+
+Extend the Day 9 LSTM demand forecasting module to multi-step forecasting using a Sequence-to-Sequence (Seq2Seq) model with Attention.
+
+The objective is to predict multiple future demand values together and provide a longer forecasting horizon for inventory and procurement planning.
+
+Day 9 predicts the next demand value, while Day 10 predicts several future demand values from the same historical sales sequence.
+
+---
+
+## Dataset
+
+**Dataset:** Store Item Demand Forecasting Challenge
+
+**Source:** Kaggle – Store Item Demand Forecasting Challenge
+
+Day 10 reuses the same sales dataset used in Day 9.
+
+The dataset is stored at:
+
+```text
+data/train.csv
+```
+
+
+# Day 11 – GANs & VAEs – Image Augmentation
+
+## Objective
+
+Extend the RetailMind AI computer vision pipeline by generating synthetic product images for under-represented product categories.
+
+Day 11 uses a Variational Autoencoder (VAE) to learn patterns from images belonging to a rare product category and generate additional synthetic images.
+
+The purpose is to reduce category imbalance and provide additional training samples that can later be used by the Day 6/7 image classification models.
+
+---
+
+## Dataset
+
+**Dataset:** Fashion Product Images Small
+
+**Source:** Kaggle – Fashion Product Images Small
+
+Day 11 reuses the same fashion product dataset used in the earlier computer vision modules.
+
+The dataset contains:
+
+- Product images stored inside the `images/` directory.
+- `styles.csv` containing product metadata.
+- Product category information available through the `masterCategory` column.
+
+The dataset is stored as:
+
+```text
+data/
+├── styles.csv
+└── images/
+```
 
 
 
@@ -1020,6 +1114,9 @@ python src/learning_analysis.py
 | Day 6 | CNN-based fashion product image classification | Completed |
 | Day 7 | VGG16 transfer learning and fine-tuning | Completed |
 | Day 8 | Product segmentation, background removal, Grad-CAM explainability and end-to-end CV integration | Completed |
+| Day 9 | LSTM-based time-series demand forecasting | Completed |
+| Day 10 | Seq2Seq multi-step demand forecasting with Attention | Completed |
+| Day 11 | VAE-based synthetic product image generation and rare-category augmentation | Completed |
 
 
 ---
