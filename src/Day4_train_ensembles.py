@@ -1,8 +1,13 @@
 
 from pathlib import Path
+import sys
 
 import joblib
 import pandas as pd
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from sklearn.pipeline import Pipeline
 from sklearn.ensemble import RandomForestClassifier
@@ -16,23 +21,23 @@ from sklearn.metrics import (
 
 from xgboost import XGBClassifier
 
-from Day3_preprocessing import (
+from src.Day3_preprocessing import (
     load_dataset,
     split_dataset,
     build_preprocessor
 )
 
-from Day4_feature_engineering import CustomerFeatureEngineer
+from src.Day4_feature_engineering import CustomerFeatureEngineer
 
 
 # --------------------------------------------------
 # 1. Project paths
 # --------------------------------------------------
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-
 MODEL_DIR = ROOT_DIR / "models"
-MODEL_DIR.mkdir(exist_ok=True)
+OUTPUT_DIR = ROOT_DIR / "output"
+MODEL_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # --------------------------------------------------
@@ -178,8 +183,9 @@ print(results_df.round(4).to_string(index=False))
 # 8. Save results
 # --------------------------------------------------
 
+RESULTS_PATH = OUTPUT_DIR / "day4_model_comparison.csv"
 results_df.to_csv(
-    MODEL_DIR / "day4_model_comparison.csv",
+    RESULTS_PATH,
     index=False
 )
 
@@ -197,13 +203,17 @@ champion_name = champion_row["Model"]
 
 champion_model = trained_models[champion_name]
 
+champion_slug = champion_name.lower().replace(" ", "_")
+MODEL_PATH = MODEL_DIR / f"day4_{champion_slug}_ensemble.joblib"
+
 joblib.dump(
     champion_model,
-    MODEL_DIR / "churn_v4.joblib"
+    MODEL_PATH
 )
 
 print("\nDay 4 Champion:", champion_name)
 
-print("Saved model:", MODEL_DIR / "churn_v4.joblib")
+print("Saved model:", MODEL_PATH)
+print("Saved results:", RESULTS_PATH)
 
 print("\nEnsemble training completed successfully!")

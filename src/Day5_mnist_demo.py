@@ -1,6 +1,14 @@
+from pathlib import Path
+import pandas as pd
 import tensorflow as tf
 from tensorflow import keras
 from tensorflow.keras import layers
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+MODELS_DIR = ROOT_DIR / "models"
+OUTPUT_DIR = ROOT_DIR / "output"
+MODELS_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # 1. Load MNIST dataset
@@ -65,20 +73,34 @@ print("\nMNIST Test Loss:", test_loss)
 print("MNIST Test Accuracy:", test_accuracy)
 
 
-# 8. Predict one test image
+# 8. Predict five test images
 predictions = model.predict(X_test[:5])
 
+sample_rows = []
 for i, prediction in enumerate(predictions):
-    predicted_digit = prediction.argmax()
+    predicted_digit = int(prediction.argmax())
+    actual_digit = int(y_test[i])
 
     print(
         f"Image {i + 1}: "
-        f"Actual = {y_test[i]}, "
+        f"Actual = {actual_digit}, "
         f"Predicted = {predicted_digit}"
     )
+    sample_rows.append({
+        "Sample": i + 1,
+        "Actual_Digit": actual_digit,
+        "Predicted_Digit": predicted_digit,
+        "Test_Loss": float(test_loss),
+        "Test_Accuracy": float(test_accuracy)
+    })
 
 
-# 9. Save model
-model.save("models/mnist_demo.keras")
+# 9. Save model and evaluation results
+MODEL_PATH = MODELS_DIR / "day5_mnist_ann.keras"
+OUTPUT_PATH = OUTPUT_DIR / "day5_mnist_results.csv"
 
-print("\nMNIST model saved successfully!")
+model.save(MODEL_PATH)
+pd.DataFrame(sample_rows).to_csv(OUTPUT_PATH, index=False)
+
+print("\nMNIST model saved successfully:", MODEL_PATH)
+print("MNIST results saved successfully:", OUTPUT_PATH)

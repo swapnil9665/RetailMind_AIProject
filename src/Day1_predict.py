@@ -4,11 +4,14 @@ import joblib
 import pandas as pd
 
 
-# 1. Locate saved model
+# 1. Locate saved model and output path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
-MODEL_PATH = ROOT_DIR / "models" / "churn_pipeline.joblib"
+MODEL_PATH = ROOT_DIR / "models" / "day1_logistic_regression_churn.joblib"
+OUTPUT_DIR = ROOT_DIR / "output"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUT_PATH = OUTPUT_DIR / "day1_sample_prediction.csv"
 
 
 # 2. Load trained pipeline
@@ -68,5 +71,8 @@ if __name__ == "__main__":
 
     result = predict(customer)
 
+    pd.DataFrame([result]).to_csv(OUTPUT_PATH, index=False)
+
     print("\n========== CUSTOMER PREDICTION ==========")
     print(result)
+    print("Prediction saved:", OUTPUT_PATH)

@@ -1,6 +1,12 @@
 
 from pathlib import Path
+import sys
 import joblib
+import pandas as pd
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
@@ -106,17 +112,29 @@ print(confusion_matrix(y_test, y_pred))
 
 
 # ==========================================
-# 8. SAVE BASELINE MODEL
+# 8. SAVE BASELINE MODEL & OUTPUT RESULTS
 # ==========================================
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-
 MODEL_DIR = ROOT_DIR / "models"
-MODEL_DIR.mkdir(exist_ok=True)
+MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
-MODEL_PATH = MODEL_DIR / "churn_pipeline.joblib"
+OUTPUT_DIR = ROOT_DIR / "output"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+MODEL_PATH = MODEL_DIR / "day1_logistic_regression_churn.joblib"
+RESULTS_PATH = OUTPUT_DIR / "day1_baseline_results.csv"
 
 joblib.dump(model_pipeline, MODEL_PATH)
 
+baseline_df = pd.DataFrame([{
+    "Model": "Logistic Regression (Day 1)",
+    "Accuracy": accuracy,
+    "Precision": precision,
+    "Recall": recall,
+    "ROC-AUC": roc_auc
+}])
+baseline_df.to_csv(RESULTS_PATH, index=False)
+
 print("\nBaseline model saved successfully!")
-print("Location:", MODEL_PATH)
+print("Model location:", MODEL_PATH)
+print("Results location:", RESULTS_PATH)

@@ -1,8 +1,16 @@
 
 from pathlib import Path
+import sys
 
 import joblib
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import pandas as pd
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from sklearn.model_selection import learning_curve, StratifiedKFold
 
@@ -11,10 +19,12 @@ from src.Day3_preprocessing import load_dataset, split_dataset
 
 # 1. Project paths
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+OUTPUT_DIR = ROOT_DIR / "output"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-MODEL_PATH = ROOT_DIR / "models" / "churn_v3.joblib"
-OUTPUT_PATH = ROOT_DIR / "models" / "learning_curve.png"
+MODEL_PATH = ROOT_DIR / "models" / "day3_random_forest_tuned.joblib"
+OUTPUT_PATH = OUTPUT_DIR / "day2_learning_curve.png"
+RESULTS_PATH = OUTPUT_DIR / "day2_learning_curve_results.csv"
 
 
 # 2. Load dataset
@@ -100,7 +110,14 @@ plt.grid(True)
 plt.tight_layout()
 
 plt.savefig(OUTPUT_PATH)
+plt.close()
 
-plt.show()
+curve_df = pd.DataFrame({
+    "Training Size": train_sizes,
+    "Training Recall": train_mean,
+    "Validation Recall": validation_mean
+})
+curve_df.to_csv(RESULTS_PATH, index=False)
 
 print("\nLearning curve saved:", OUTPUT_PATH)
+print("Learning curve results saved:", RESULTS_PATH)

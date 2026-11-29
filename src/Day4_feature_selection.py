@@ -1,7 +1,12 @@
 
 from pathlib import Path
+import sys
 
 import pandas as pd
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
@@ -13,13 +18,13 @@ from sklearn.metrics import (
     roc_auc_score
 )
 
-from Day3_preprocessing import (
+from src.Day3_preprocessing import (
     load_dataset,
     split_dataset,
     build_preprocessor
 )
 
-from Day4_feature_engineering import CustomerFeatureEngineer
+from src.Day4_feature_engineering import CustomerFeatureEngineer
 
 
 # --------------------------------------------------
@@ -154,5 +159,11 @@ print("\nTotal transformed features:",
 
 print("Selected features:",
       selector.get_support().sum())
+
+OUTPUT_DIR = ROOT_DIR / "output"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUT_PATH = OUTPUT_DIR / "day4_feature_selection_results.csv"
+results_df.to_csv(OUTPUT_PATH, index=False)
+print("Feature selection results saved:", OUTPUT_PATH)
 
 print("\nFeature selection analysis completed!")

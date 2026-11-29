@@ -1,7 +1,12 @@
 
 from pathlib import Path
+import sys
 import joblib
 import pandas as pd
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from sklearn.pipeline import Pipeline
 
@@ -206,12 +211,11 @@ print("ROC-AUC:", round(champion_metrics["ROC-AUC"], 4))
 # 6. SAVE CHAMPION MODEL
 # ==========================================
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-
 MODEL_DIR = ROOT_DIR / "models"
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
-MODEL_PATH = MODEL_DIR / "churn_comparison_champion.joblib"
+champion_slug = champion_name.lower().replace(" ", "_")
+MODEL_PATH = MODEL_DIR / f"day2_{champion_slug}_champion.joblib"
 
 joblib.dump(champion_model, MODEL_PATH)
 
@@ -223,7 +227,10 @@ print("Model location:", MODEL_PATH)
 # 7. SAVE COMPARISON RESULTS
 # ==========================================
 
-RESULTS_PATH = ROOT_DIR / "models" / "day2_model_comparison.csv"
+OUTPUT_DIR = ROOT_DIR / "output"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+RESULTS_PATH = OUTPUT_DIR / "day2_model_comparison.csv"
 
 comparison_df.to_csv(RESULTS_PATH, index=False)
 

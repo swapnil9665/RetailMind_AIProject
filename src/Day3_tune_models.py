@@ -1,8 +1,13 @@
 
 from pathlib import Path
+import sys
 
 import joblib
 import pandas as pd
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeClassifier
@@ -31,10 +36,11 @@ from src.Day3_preprocessing import (
 # 1. Project paths
 # --------------------------------------------------
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
 MODEL_DIR = ROOT_DIR / "models"
+OUTPUT_DIR = ROOT_DIR / "output"
 
-MODEL_DIR.mkdir(exist_ok=True)
+MODEL_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # --------------------------------------------------
@@ -220,7 +226,8 @@ champion_row = results_df.sort_values(
 champion_name = champion_row["Model"]
 champion_model = best_models[champion_name]
 
-champion_path = MODEL_DIR / "churn_v3.joblib"
+champion_slug = champion_name.lower().replace(" ", "_")
+champion_path = MODEL_DIR / f"day3_{champion_slug}_tuned.joblib"
 
 joblib.dump(champion_model, champion_path)
 
@@ -232,9 +239,11 @@ print("Saved model:", champion_path)
 # 8. Save comparison results
 # --------------------------------------------------
 
+results_path = OUTPUT_DIR / "day3_tuning_results.csv"
 results_df.to_csv(
-    MODEL_DIR / "day3_tuning_results.csv",
+    results_path,
     index=False
 )
 
 print("\nDay 3 tuning results saved successfully!")
+print("Results location:", results_path)

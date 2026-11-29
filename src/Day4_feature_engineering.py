@@ -87,8 +87,14 @@ class CustomerFeatureEngineer(BaseEstimator, TransformerMixin):
 # ---------------------------------------
 
 if __name__ == "__main__":
+    from pathlib import Path
+    import sys
 
-    from Day3_preprocessing import load_dataset
+    ROOT_DIR = Path(__file__).resolve().parent.parent
+    if str(ROOT_DIR) not in sys.path:
+        sys.path.insert(0, str(ROOT_DIR))
+
+    from src.Day3_preprocessing import load_dataset
 
     X, y = load_dataset()
 
@@ -111,5 +117,11 @@ if __name__ == "__main__":
     ]
 
     print(X_engineered[new_features].head())
+
+    OUTPUT_DIR = ROOT_DIR / "output"
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    OUTPUT_PATH = OUTPUT_DIR / "day4_feature_engineering_preview.csv"
+    X_engineered[new_features].head(20).to_csv(OUTPUT_PATH, index=False)
+    print("Preview saved:", OUTPUT_PATH)
 
     print("\nFeature engineering completed successfully!")

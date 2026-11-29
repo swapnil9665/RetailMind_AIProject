@@ -1,206 +1,118 @@
-
-import os
-import numpy as np
-import pandas as pd
-import tensorflow as tf
-
+import csv
 from pathlib import Path
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
-from sklearn.metrics import accuracy_score
+import sys
 
-from tensorflow.keras.applications import VGG16
-from tensorflow.keras.applications.vgg16 import preprocess_input
-from tensorflow.keras.models import Model, load_model
-from tensorflow.keras.layers import Dense, Dropout, GlobalAveragePooling2D
-from tensorflow.keras.callbacks import EarlyStopping
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
 
+# Allow importing Day 6 helper functions when running script directly
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
-# Paths and settings
-ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data" / "fashion-product-images-small"
-IMAGE_DIR = DATA_DIR / "images"
-CSV_PATH = DATA_DIR / "styles.csv"
-
-DAY6_MODEL = ROOT / "models" / "fashion_cnn.keras"
-MODEL_PATH = ROOT / "models" / "fashion_vgg16.keras"
-
-IMG_SIZE = (128, 128)
-BATCH_SIZE = 16
-EPOCHS = 5
+from src.Day6_cnn_image_classification import build_cnn, load_fashion_product_data
 
 
-# 1. Load dataset
-df = pd.read_csv(CSV_PATH)
+# ==========================================
+# PROJECT PATHS
+# ==========================================
 
-df = df[["id", "masterCategory"]].dropna()
-df["id"] = pd.to_numeric(df["id"], errors="coerce")
-df = df.dropna()
+MODELS_DIR = ROOT_DIR / "models"
+OUTPUT_DIR = ROOT_DIR / "output"
+MODELS_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-df["id"] = df["id"].astype(int)
-df["image_path"] = df["id"].astype(str) + ".jpg"
-df["image_path"] = df["image_path"].apply(
-    lambda x: str(IMAGE_DIR / x)
-)
-
-df = df[df["image_path"].apply(os.path.exists)]
-
-# Keep categories having at least 2 images
-valid_categories = df["masterCategory"].value_counts()
-valid_categories = valid_categories[valid_categories >= 2].index
-
-df = df[df["masterCategory"].isin(valid_categories)]
-
-encoder = LabelEncoder()
-df["label"] = encoder.fit_transform(df["masterCategory"])
-
-X = df["image_path"].values
-y = df["label"].values
-
-num_classes = len(encoder.classes_)
-
-print("Total images:", len(X))
-print("Categories:", list(encoder.classes_))
+DAY6_MODEL_PATH = MODELS_DIR / "day6_fashion_cnn.keras"
+DAY7_MODEL_PATH = MODELS_DIR / "day7_mobilenetv2_transfer.keras"
+COMPARISON_PATH = OUTPUT_DIR / "day7_transfer_learning_comparison.csv"
 
 
-# 2. Train-test-validation split
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.20, random_state=42, stratify=y
-)
+# ==========================================
+# STEP 1 & 2: BUILD TRANSFER LEARNING MODEL
+# ==========================================
 
-X_train, X_val, y_train, y_val = train_test_split(
-    X_train, y_train, test_size=0.15,
-    random_state=42, stratify=y_train
-)
+def build_transfer_model(input_shape, num_classes):
+    """Load lightweight frozen MobileNetV2 base and attach a small classification head."""
+    # Step 1: Load lightweight pretrained MobileNetV2 (alpha=0.35) without top layer
+    base_model = keras.applications.MobileNetV2(
+        input_shape=input_shape,
+        alpha=0.35,
+        include_top=False,
+        weights="imagenet"
+    )
+    # Freeze the pretrained backbone so only the new head is trained
+    base_model.trainable = False
+
+    # Step 2: Build model (rescale [0, 1] -> [-1, 1] expected by MobileNetV2)
+    inputs = keras.Input(shape=input_shape)
+    x = layers.Rescaling(scale=2.0, offset=-1.0)(inputs)
+    x = base_model(x, training=False)
+    x = layers.GlobalAveragePooling2D()(x)
+    x = layers.Dropout(0.2)(x)
+    outputs = layers.Dense(num_classes, activation="softmax")(x)
+
+    model = keras.Model(inputs, outputs)
+    model.compile(
+        optimizer="adam",
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"]
+    )
+    return model
 
 
-# 3. Image loading pipeline
-def load_image(path, label):
-    image = tf.io.read_file(path)
-    image = tf.image.decode_jpeg(image, channels=3)
-    image = tf.image.resize(image, IMG_SIZE)
-    return image, label
+# ==========================================
+# STEP 3 & 4: TRAIN, COMPARE & SAVE MODEL
+# ==========================================
 
+def main():
+    img_size = (96, 96)
 
-def make_dataset(paths, labels, preprocess=False):
-    dataset = tf.data.Dataset.from_tensor_slices((paths, labels))
-    dataset = dataset.map(load_image, num_parallel_calls=tf.data.AUTOTUNE)
+    # Load the same lightweight train/validation split used in Day 6
+    print("Loading Fashion Product Images dataset...")
+    train_ds, val_ds, class_names = load_fashion_product_data(
+        img_size=img_size,
+        max_samples=2000
+    )
+    print("Categories:", class_names)
 
-    if preprocess:
-        dataset = dataset.map(
-            lambda x, y: (preprocess_input(x), y),
-            num_parallel_calls=tf.data.AUTOTUNE
-        )
+    # Step 1 & 2: Build and train only the classification head
+    print("\nTraining MobileNetV2 transfer learning head...")
+    transfer_model = build_transfer_model(
+        input_shape=(img_size[0], img_size[1], 3),
+        num_classes=len(class_names)
+    )
+    transfer_model.fit(train_ds, validation_data=val_ds, epochs=5)
+
+    tl_loss, tl_acc = transfer_model.evaluate(val_ds, verbose=0)
+    print(f"Day 7 MobileNetV2 -> Loss: {tl_loss:.4f}, Accuracy: {tl_acc:.4f}")
+
+    # Step 3: Compare against Day 6 from-scratch CNN on the same split
+    print("\nComparing against Day 6 from-scratch CNN on the same split...")
+    if DAY6_MODEL_PATH.exists():
+        day6_model = keras.models.load_model(DAY6_MODEL_PATH)
     else:
-        dataset = dataset.map(
-            lambda x, y: (x / 255.0, y),
-            num_parallel_calls=tf.data.AUTOTUNE
+        day6_model = build_cnn(
+            input_shape=(img_size[0], img_size[1], 3),
+            num_classes=len(class_names)
         )
+        day6_model.fit(train_ds, validation_data=val_ds, epochs=5, verbose=0)
 
-    return dataset.batch(BATCH_SIZE).prefetch(tf.data.AUTOTUNE)
+    cnn_loss, cnn_acc = day6_model.evaluate(val_ds, verbose=0)
+    print(f"Day 6 From-Scratch CNN -> Loss: {cnn_loss:.4f}, Accuracy: {cnn_acc:.4f}")
 
+    # Save single comparison result to output/
+    with open(COMPARISON_PATH, mode="w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(["Model", "Validation Loss", "Validation Accuracy"])
+        writer.writerow(["Day 6 From-Scratch CNN", f"{cnn_loss:.4f}", f"{cnn_acc:.4f}"])
+        writer.writerow(["Day 7 MobileNetV2 Transfer Learning", f"{tl_loss:.4f}", f"{tl_acc:.4f}"])
+    print("Comparison saved:", COMPARISON_PATH)
 
-train_ds = make_dataset(X_train, y_train, True)
-val_ds = make_dataset(X_val, y_val, True)
-test_ds = make_dataset(X_test, y_test, True)
-
-
-# 4. Load pretrained VGG16
-base_model = VGG16(
-    weights="imagenet",
-    include_top=False,
-    input_shape=(128, 128, 3)
-)
-
-# Freeze pretrained layers
-base_model.trainable = False
-
-# Add classification head
-x = base_model.output
-x = GlobalAveragePooling2D()(x)
-x = Dense(128, activation="relu")(x)
-x = Dropout(0.4)(x)
-output = Dense(num_classes, activation="softmax")(x)
-
-model = Model(inputs=base_model.input, outputs=output)
-
-model.compile(
-    optimizer="adam",
-    loss="sparse_categorical_crossentropy",
-    metrics=["accuracy"]
-)
+    # Step 4: Save upgraded vision module
+    transfer_model.save(DAY7_MODEL_PATH)
+    print("Upgraded vision model saved:", DAY7_MODEL_PATH)
 
 
-# 5. Train classification head
-early_stop = EarlyStopping(
-    monitor="val_loss",
-    patience=2,
-    restore_best_weights=True
-)
-
-print("\nTraining classification head...")
-
-model.fit(
-    train_ds,
-    validation_data=val_ds,
-    epochs=EPOCHS,
-    callbacks=[early_stop]
-)
-
-
-# 6. Fine-tune top VGG16 layers
-print("\nFine-tuning top VGG16 layers...")
-
-base_model.trainable = True
-
-for layer in base_model.layers[:-4]:
-    layer.trainable = False
-
-model.compile(
-    optimizer=tf.keras.optimizers.Adam(learning_rate=0.00001),
-    loss="sparse_categorical_crossentropy",
-    metrics=["accuracy"]
-)
-
-model.fit(
-    train_ds,
-    validation_data=val_ds,
-    epochs=3,
-    callbacks=[early_stop]
-)
-
-
-# 7. Evaluate VGG16 model
-vgg_loss, vgg_accuracy = model.evaluate(test_ds)
-
-print("\nVGG16 Test Accuracy:", round(vgg_accuracy * 100, 2), "%")
-
-
-# 8. Compare with Day 6 CNN
-if DAY6_MODEL.exists():
-    print("\nEvaluating Day 6 CNN...")
-
-    day6_model = load_model(DAY6_MODEL)
-
-    # Day 6 CNN expects images normalized to 0-1
-    day6_test_ds = make_dataset(X_test, y_test, False)
-
-    _, day6_accuracy = day6_model.evaluate(day6_test_ds)
-
-    print("Day 6 CNN Accuracy:", round(day6_accuracy * 100, 2), "%")
-    print("Day 7 VGG16 Accuracy:", round(vgg_accuracy * 100, 2), "%")
-
-    if vgg_accuracy > day6_accuracy:
-        print("VGG16 performed better.")
-    else:
-        print("Day 6 CNN performed better.")
-
-else:
-    print("Day 6 model not found. Comparison skipped.")
-
-
-# 9. Save upgraded model
-MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-model.save(MODEL_PATH)
-
-print("\nModel saved at:", MODEL_PATH)
+if __name__ == "__main__":
+    main()

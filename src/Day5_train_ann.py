@@ -1,7 +1,13 @@
 from pathlib import Path
+import sys
 import joblib
 import numpy as np
+import pandas as pd
 import tensorflow as tf
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from tensorflow import keras
 from tensorflow.keras import layers
@@ -15,13 +21,13 @@ from sklearn.metrics import (
 )
 from sklearn.utils.class_weight import compute_class_weight
 
-from preprocessing import (
+from src.Day3_preprocessing import (
     load_dataset,
     split_dataset,
     build_preprocessor
 )
 
-from Day4_feature_engineering import CustomerFeatureEngineer
+from src.Day4_feature_engineering import CustomerFeatureEngineer
 
 
 # 1. Set random seeds
@@ -30,10 +36,11 @@ tf.random.set_seed(42)
 
 
 # 2. Set project paths
-ROOT_DIR = Path(__file__).resolve().parent.parent
 MODELS_DIR = ROOT_DIR / "models"
+OUTPUT_DIR = ROOT_DIR / "output"
 
-MODELS_DIR.mkdir(exist_ok=True)
+MODELS_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # 3. Load dataset
@@ -169,7 +176,12 @@ print(f"ROC-AUC:   {roc_auc:.4f}")
 
 
 # 15. Save trained ANN
-model.save(MODELS_DIR / "churn_v5_ann.keras")
+MODEL_PATH = MODELS_DIR / "day5_churn_ann.keras"
+PREPROCESSING_PATH = MODELS_DIR / "day5_churn_ann_preprocessing.joblib"
+HISTORY_PATH = OUTPUT_DIR / "day5_ann_training_history.npz"
+RESULTS_PATH = OUTPUT_DIR / "day5_ann_results.csv"
+
+model.save(MODEL_PATH)
 
 
 # 16. Save preprocessing objects
@@ -178,19 +190,30 @@ joblib.dump(
         "feature_engineer": feature_engineer,
         "preprocessor": preprocessor
     },
-    MODELS_DIR / "day5_preprocessing.joblib"
+    PREPROCESSING_PATH
 )
 
 
-# 17. Save training history
+# 17. Save training history & evaluation metrics
 np.savez(
-    MODELS_DIR / "day5_training_history.npz",
+    HISTORY_PATH,
     loss=history.history["loss"],
     val_loss=history.history["val_loss"],
     accuracy=history.history["accuracy"],
     val_accuracy=history.history["val_accuracy"]
 )
 
+pd.DataFrame([{
+    "Model": "Day 5 ANN",
+    "Accuracy": accuracy,
+    "Precision": precision,
+    "Recall": recall,
+    "F1 Score": f1,
+    "ROC-AUC": roc_auc
+}]).to_csv(RESULTS_PATH, index=False)
 
-print("\nANN model saved successfully!")
-print("Preprocessing objects saved successfully!")
+
+print("\nANN model saved successfully:", MODEL_PATH)
+print("Preprocessing objects saved successfully:", PREPROCESSING_PATH)
+print("Training history saved successfully:", HISTORY_PATH)
+print("ANN evaluation results saved successfully:", RESULTS_PATH)
